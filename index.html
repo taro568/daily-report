@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日報アプリ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="日報">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root {
+  --primary: #111827;
+  --primary-light: #374151;
+  --primary-pale: #f3f4f6;
+  --bg: #f9fafb;
+  --card: #ffffff;
+  --border: #e5e7eb;
+  --text: #111827;
+  --muted: #6b7280;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+header { background: var(--primary); color: white; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+header h1 { font-size: 18px; font-weight: 700; }
+.header-btns { display: flex; gap: 8px; }
+.icon-btn { background: rgba(255,255,255,0.15); border: none; color: white; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 14px; }
+.icon-btn:hover { background: rgba(255,255,255,0.25); }
+.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--border); }
+.tab { flex: 1; padding: 12px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: none; border-bottom: 3px solid transparent; }
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.view { display: none; padding: 16px; max-width: 600px; margin: 0 auto; }
+.view.active { display: block; }
+.card { background: var(--card); border-radius: 12px; border: 1px solid var(--border); padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--primary-light); }
+input[type="date"], input[type="text"], input[type="number"], textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 14px; background: var(--bg); color: var(--text); outline: none;
+}
+input:focus, textarea:focus { border-color: var(--primary); }
+textarea { resize: vertical; min-height: 70px; }
+.form-row { margin-bottom: 12px; }
+.items-list { margin-bottom: 12px; }
+.item-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.item-row input[type="text"] { flex: 1; }
+.item-time { width: 72px; flex-shrink: 0; font-size: 13px; color: var(--muted); }
+.del-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); cursor: pointer; padding: 8px 10px; font-size: 13px; flex-shrink: 0; }
+.del-btn:hover { background: #fee2e2; color: #ef4444; border-color: #fca5a5; }
+.add-item-btn { background: none; border: 1px dashed var(--border); border-radius: 8px; padding: 8px; width: 100%; color: var(--muted); font-size: 13px; cursor: pointer; }
+.add-item-btn:hover { background: var(--bg); }
+.btn-primary { background: var(--primary); color: white; border: none; border-radius: 10px; padding: 12px; width: 100%; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+.btn-primary:hover { background: var(--primary-light); }
+.filter-row { display: flex; gap: 8px; margin-bottom: 16px; align-items: flex-end; }
+.filter-row > div { flex: 1; }
+.filter-row .btn-primary { width: auto; padding: 10px 16px; margin-top: 16px; }
+.record-card { background: var(--card); border-radius: 12px; border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 12px; }
+.record-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.record-date { font-weight: 700; font-size: 15px; }
+.record-count { background: var(--primary); color: white; border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.record-item { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border); align-items: baseline; }
+.record-item:first-child { border-top: none; }
+.record-item-time { font-weight: 600; color: var(--primary); width: 50px; flex-shrink: 0; font-size: 13px; }
+.record-item-text { font-size: 14px; flex: 1; }
+.record-note { font-size: 13px; color: var(--muted); margin-top: 6px; font-style: italic; }
+.record-actions { display: flex; gap: 8px; margin-top: 8px; }
+.btn-sm { border: 1px solid var(--border); background: none; color: var(--muted); border-radius: 6px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+.btn-sm:hover { background: var(--bg); }
+.btn-sm.danger:hover { background: #fee2e2; color: #ef4444; border-color: #fca5a5; }
+.empty-state { text-align: center; padding: 48px 16px; color: var(--muted); }
+.empty-state .emoji { font-size: 48px; margin-bottom: 12px; }
+.time-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.time-input-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.time-input-row input[type="time"] { width: 120px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--bg); color: var(--text); outline: none; }
+.time-input-row input[type="time"]:focus { border-color: var(--primary); }
+.time-separator { color: var(--muted); font-size: 14px; }
+/* モーダル */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: white; border-radius: 16px; padding: 24px; width: 90%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+.modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+.modal-btns { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+.btn-cancel { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+.btn-danger { background: #ef4444; color: white; border: none; border-radius: 8px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+.btn-secondary { background: var(--primary-pale); color: var(--primary); border: none; border-radius: 8px; padding: 8px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+#qr-container img, #qr-container canvas { margin: 0 auto; display: block; }
+.ip-row { display: flex; gap: 8px; margin-top: 10px; }
+.ip-row input { flex: 1; }
+@media print {
+  header, .tabs, .filter-row, .record-actions, .icon-btn, .header-btns { display: none !important; }
+  .view { display: block !important; padding: 0; }
+  .record-card { break-inside: avoid; border: 1px solid #ccc; margin-bottom: 12px; }
+  body { background: white; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📋 日報アプリ</h1>
+  <div class="header-btns">
+    <button class="icon-btn" onclick="openQR()">QR</button>
+    <button class="icon-btn" onclick="window.print()">PDF</button>
+    <button class="icon-btn" onclick="openBackup()">💾</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="input">記録</button>
+  <button class="tab" data-tab="list">一覧</button>
+</div>
+
+<!-- 記録タブ -->
+<div id="tab-input" class="view active">
+  <div class="card">
+    <div class="form-row">
+      <label>日付</label>
+      <input type="date" id="input-date">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>やったこと</h2>
+    <div class="items-list" id="items-list"></div>
+    <button class="add-item-btn" onclick="addItem()">＋ 項目を追加</button>
+  </div>
+
+  <div class="card">
+    <div class="form-row">
+      <label>所感・メモ（任意）</label>
+      <textarea id="input-note" placeholder="今日の振り返りなど…"></textarea>
+    </div>
+    <button class="btn-primary" onclick="saveRecord()">保存する</button>
+  </div>
+</div>
+
+<!-- 一覧タブ -->
+<div id="tab-list" class="view">
+  <div class="filter-row">
+    <div>
+      <label>開始日</label>
+      <input type="date" id="filter-from">
+    </div>
+    <div>
+      <label>終了日</label>
+      <input type="date" id="filter-to">
+    </div>
+    <button class="btn-primary" onclick="renderList()">検索</button>
+  </div>
+  <div id="list-container"></div>
+</div>
+
+<!-- 編集モーダル -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <h3>記録を編集</h3>
+    <div class="form-row">
+      <label>日付</label>
+      <input type="date" id="edit-date">
+    </div>
+    <div class="form-row">
+      <label>やったこと</label>
+      <div id="edit-items-list"></div>
+      <button class="add-item-btn" onclick="addEditItem()">＋ 追加</button>
+    </div>
+    <div class="form-row">
+      <label>所感・メモ</label>
+      <textarea id="edit-note" placeholder="メモ…"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeEditModal()">キャンセル</button>
+      <button class="btn-primary" style="width:auto;margin-top:0" onclick="saveEdit()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 削除確認モーダル -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal">
+    <h3>記録を削除しますか？</h3>
+    <p style="font-size:14px;color:var(--muted);">この操作は取り消せません。</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeDeleteModal()">キャンセル</button>
+      <button class="btn-danger" onclick="confirmDelete()">削除する</button>
+    </div>
+  </div>
+</div>
+
+<!-- バックアップモーダル -->
+<div class="modal-overlay" id="backup-modal">
+  <div class="modal">
+    <h3>💾 データのバックアップ</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px">アプリを削除する前に必ずバックアップを取ってください。</p>
+    <button class="btn-primary" onclick="exportData()" style="margin-bottom:10px">📤 書き出す（バックアップ）</button>
+    <div style="border-top:1px solid var(--border);margin:12px 0"></div>
+    <p style="font-size:13px;font-weight:600;margin-bottom:8px">📥 読み込む（復元）</p>
+    <input type="file" id="import-file" accept=".json" style="font-size:13px;width:100%;margin-bottom:10px">
+    <button class="btn-primary" onclick="importData()">復元する</button>
+    <div class="modal-btns" style="margin-top:12px">
+      <button class="btn-cancel" onclick="document.getElementById('backup-modal').classList.remove('open')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- QRモーダル -->
+<div class="modal-overlay" id="qr-modal">
+  <div class="modal" style="text-align:center">
+    <h3>スマホでインストール</h3>
+    <div id="qr-container" style="display:flex;justify-content:center;margin:8px 0"></div>
+    <p style="font-size:12px;color:var(--muted);margin-top:8px;" id="qr-url-label"></p>
+    <div id="qr-localhost-warning" style="display:none">
+      <p style="font-size:12px;color:#b45309;margin-top:8px;">サーバーのIPアドレスを入力してください：</p>
+      <div class="ip-row">
+        <input type="text" id="ip-input" placeholder="例: 192.168.1.5">
+        <button class="btn-secondary" onclick="updateQRWithIP()">更新</button>
+      </div>
+    </div>
+    <div class="modal-btns" style="justify-content:center;margin-top:16px">
+      <button class="btn-cancel" onclick="document.getElementById('qr-modal').classList.remove('open')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script src="qrcode.min.js"></script>
+<script>
+const STORAGE_KEY = 'daily-report-records';
+
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function saveRecords(r) { localStorage.setItem(STORAGE_KEY, JSON.stringify(r)); }
+
+// --- 項目追加 ---
+let itemCount = 0;
+function addItem(start='', end='', text='') {
+  itemCount++;
+  const id = 'item-' + itemCount;
+  const div = document.createElement('div');
+  div.className = 'item-row'; div.id = id;
+  div.innerHTML = `
+    <input type="time" class="item-start" value="${start}" style="width:100px;flex-shrink:0">
+    <span class="time-separator" style="flex-shrink:0">〜</span>
+    <input type="time" class="item-end" value="${end}" style="width:100px;flex-shrink:0">
+    <input type="text" class="item-text" placeholder="内容" value="${escAttr(text)}" style="flex:1;min-width:0">
+    <button class="del-btn" onclick="document.getElementById('${id}').remove()">✕</button>
+  `;
+  document.getElementById('items-list').appendChild(div);
+}
+
+function escAttr(s) { return String(s).replace(/"/g,'&quot;'); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// --- 保存 ---
+function saveRecord() {
+  const date = document.getElementById('input-date').value;
+  if (!date) { alert('日付を選んでください'); return; }
+  const items = [];
+  document.querySelectorAll('#items-list .item-row').forEach(row => {
+    const start = row.querySelector('.item-start').value;
+    const end   = row.querySelector('.item-end').value;
+    const text  = row.querySelector('.item-text').value.trim();
+    if (text) items.push({ start, end, text });
+  });
+  if (items.length === 0) { alert('やったことを1つ以上入力してください'); return; }
+  const note = document.getElementById('input-note').value.trim();
+  const records = loadRecords();
+  records.push({ id: Date.now(), date, items, note });
+  saveRecords(records);
+  document.getElementById('items-list').innerHTML = '';
+  document.getElementById('input-note').value = '';
+  addItem();
+  alert('保存しました！');
+}
+
+// --- 一覧 ---
+let pendingDeleteId = null;
+function renderList() {
+  const from = document.getElementById('filter-from').value;
+  const to   = document.getElementById('filter-to').value;
+  let records = loadRecords();
+  if (from) records = records.filter(r => r.date >= from);
+  if (to)   records = records.filter(r => r.date <= to);
+  records.sort((a,b) => b.date.localeCompare(a.date));
+  const container = document.getElementById('list-container');
+  if (!records.length) {
+    container.innerHTML = '<div class="empty-state"><div class="emoji">📋</div><p>記録がありません</p></div>';
+    return;
+  }
+
+  // 日付でグループ化
+  const groups = {};
+  records.forEach(r => { if (!groups[r.date]) groups[r.date] = []; groups[r.date].push(r); });
+  const dates = Object.keys(groups).sort((a,b) => b.localeCompare(a));
+
+  container.innerHTML = dates.map(date => {
+    const dayRecords = groups[date];
+    const totalItems = dayRecords.reduce((s,r) => s + r.items.length, 0);
+
+    const sectionsHTML = dayRecords.map((r, idx) => {
+      const itemsHTML = r.items.map(i => {
+        const timeStr = i.start && i.end ? `${i.start}〜${i.end}`
+                      : i.start ? i.start
+                      : i.end   ? `〜${i.end}` : '';
+        return `<div class="record-item">
+          <span class="record-item-time">${esc(timeStr)}</span>
+          <span class="record-item-text">${esc(i.text)}</span>
+        </div>`;
+      }).join('');
+      const noteHTML = r.note ? `<div class="record-note">${esc(r.note)}</div>` : '';
+      const divider = idx > 0 ? '<div style="border-top:1px dashed var(--border);margin:8px 0"></div>' : '';
+      const btns = `<div class="record-actions">
+        <button class="btn-sm" onclick="openEditModal(${r.id})">編集</button>
+        <button class="btn-sm danger" onclick="openDeleteModal(${r.id})">削除</button>
+      </div>`;
+      return divider + itemsHTML + noteHTML + btns;
+    }).join('');
+
+    return `
+      <div class="record-card">
+        <div class="record-header">
+          <span class="record-date">${date}</span>
+          <span class="record-count">${totalItems}件</span>
+        </div>
+        <div class="record-items">${sectionsHTML}</div>
+      </div>`;
+  }).join('');
+}
+
+function openDeleteModal(id) { pendingDeleteId = id; document.getElementById('delete-modal').classList.add('open'); }
+function closeDeleteModal() { pendingDeleteId = null; document.getElementById('delete-modal').classList.remove('open'); }
+function confirmDelete() {
+  if (!pendingDeleteId) return;
+  saveRecords(loadRecords().filter(r => r.id !== pendingDeleteId));
+  closeDeleteModal(); renderList();
+}
+
+// --- 編集 ---
+let editingId = null;
+let editItemCount = 0;
+
+function openEditModal(id) {
+  const record = loadRecords().find(r => r.id === id);
+  if (!record) return;
+  editingId = id;
+  document.getElementById('edit-date').value = record.date;
+  document.getElementById('edit-note').value = record.note || '';
+  editItemCount = 0;
+  document.getElementById('edit-items-list').innerHTML = '';
+  (record.items || []).forEach(i => addEditItem(i.start||'', i.end||'', i.text));
+  if (!record.items || !record.items.length) addEditItem();
+  document.getElementById('edit-modal').classList.add('open');
+}
+function closeEditModal() { editingId = null; document.getElementById('edit-modal').classList.remove('open'); }
+
+function addEditItem(start='', end='', text='') {
+  editItemCount++;
+  const id = 'edit-item-' + editItemCount;
+  const div = document.createElement('div');
+  div.className = 'item-row'; div.id = id;
+  div.innerHTML = `
+    <input type="time" class="edit-start" value="${start}" style="width:100px;flex-shrink:0">
+    <span class="time-separator" style="flex-shrink:0">〜</span>
+    <input type="time" class="edit-end" value="${end}" style="width:100px;flex-shrink:0">
+    <input type="text" class="edit-item-text" placeholder="内容" value="${escAttr(text)}" style="flex:1;min-width:0">
+    <button class="del-btn" onclick="document.getElementById('${id}').remove()">✕</button>
+  `;
+  document.getElementById('edit-items-list').appendChild(div);
+}
+
+function saveEdit() {
+  if (!editingId) return;
+  const date = document.getElementById('edit-date').value;
+  if (!date) { alert('日付を選んでください'); return; }
+  const items = [];
+  document.querySelectorAll('#edit-items-list .item-row').forEach(row => {
+    const start = row.querySelector('.edit-start').value;
+    const end   = row.querySelector('.edit-end').value;
+    const text  = row.querySelector('.edit-item-text').value.trim();
+    if (text) items.push({ start, end, text });
+  });
+  if (!items.length) { alert('内容を1つ以上入力してください'); return; }
+  const note = document.getElementById('edit-note').value.trim();
+  const records = loadRecords().map(r => r.id === editingId ? { ...r, date, items, note } : r);
+  saveRecords(records);
+  closeEditModal(); renderList();
+}
+
+// --- バックアップ ---
+function openBackup() { document.getElementById('backup-modal').classList.add('open'); }
+function exportData() {
+  const json = JSON.stringify(loadRecords(), null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = `daily-report-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+function importData() {
+  const file = document.getElementById('import-file').files[0];
+  if (!file) { alert('JSONファイルを選択してください'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error();
+      const existing = loadRecords();
+      const ids = new Set(existing.map(r => r.id));
+      const merged = [...existing, ...data.filter(r => !ids.has(r.id))];
+      saveRecords(merged);
+      document.getElementById('backup-modal').classList.remove('open');
+      alert(`${data.length}件のデータを復元しました！`);
+      renderList();
+    } catch { alert('ファイルの形式が正しくありません'); }
+  };
+  reader.readAsText(file);
+}
+
+// --- QR ---
+function openQR() {
+  document.getElementById('qr-modal').classList.add('open');
+  const isLocal = location.hostname==='localhost'||location.hostname==='127.0.0.1';
+  document.getElementById('qr-localhost-warning').style.display = isLocal ? 'block' : 'none';
+  generateQR(isLocal ? `http://${location.hostname}:${location.port||80}/` : location.href.split('?')[0]);
+}
+function generateQR(url) {
+  document.getElementById('qr-url-label').textContent = url;
+  const container = document.getElementById('qr-container');
+  container.innerHTML = '';
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(container, { text: url, width: 200, height: 200, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  }
+}
+function updateQRWithIP() {
+  const ip = document.getElementById('ip-input').value.trim();
+  if (ip) generateQR(`http://${ip}${location.port?':'+location.port:''}/`);
+}
+
+// --- タブ切替 ---
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'list') renderList();
+  });
+});
+
+// --- 初期化 ---
+(function init() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('input-date').value = today;
+  document.getElementById('filter-from').value = new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+  document.getElementById('filter-to').value = today;
+  addItem();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
+})();
+</script>
+</body>
+</html>
